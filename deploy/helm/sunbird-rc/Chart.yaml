@@ -4,7 +4,7 @@ description: Sunbird RC Registry and Credentials on Kubernetes, with Keycloak, C
 type: application
 # The chart's own version; appVersion is the Registry release whose images values.yaml uses
 version: 2.1.0
-appVersion: "v2.1.0"
+appVersion: "v2.2.0"
 home: https://github.com/mysticmind/sunbird-rc-docs/tree/main/deploy/helm/sunbird-rc
 sources:
   - https://github.com/Sunbird-RC/sunbird-rc-core

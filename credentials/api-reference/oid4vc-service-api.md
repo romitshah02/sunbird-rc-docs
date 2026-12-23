@@ -4,13 +4,20 @@ title: "OID4VC service API"
 
 # OID4VC service API
 
+::: warning
+**Pre-authorized issuance fails in `v2.2.0`.** `POST /oid4vc/credential` returns **401** `Invalid access token` for a
+token from a pre-authorized offer: the service signs it with its public URL as `iss`, and the Identity service now
+accepts only the signing DID there. Offers and tokens are still returned. To issue to wallets this way, stay on
+`v2.1.0` for the OID4VC service and the Identity service.
+:::
+
 <ApiVersion spec="oid4vc-api" />
 
-The **oid4vc-service** implements OpenID for Verifiable Credential Issuance (**OID4VCI**) and OpenID for Verifiable Presentations (**OID4VP**) for the Sunbird RC stack. It issues and verifies credentials in multiple formats (`jwt_vc_json`, `ldp_vc`, `vc+sd-jwt`, and `mso_mdoc`, which is experimental) and supports the [W3C VC Render Method](https://www.w3.org/TR/vc-render-method/) for rendering credentials visually.
+The **oid4vc-service** implements OpenID for Verifiable Credential Issuance (**OID4VCI**) and OpenID for Verifiable Presentations (**OID4VP**) for the Sunbird RC stack. It issues and verifies credentials in multiple formats (`jwt_vc_json`, `ldp_vc`, `dc+sd-jwt`, and `mso_mdoc`, which is experimental) and supports the [W3C VC Render Method](https://www.w3.org/TR/vc-render-method/) for rendering credentials visually.
 
 > **Prerequisite:** the Credentials services running: Postgres, Vault, Identity, Credential Schema, Credential Issuance and the OID4VC service (`identity`, `credential-schema`, `credential` and `oid4vc-service` in the Docker Compose and Helm setups), plus Redis when `SESSION_STORE=redis`.
 
-> **Authentication:** with `ENABLE_AUTH=true`, the issuer and verifier calls (`POST /oid4vc/offer`, `POST /vp/request` and `GET /vp/status/:id`) need an `Authorization: Bearer <token>` header, checked against the realm in `JWKS_URI` (any valid token from that realm; there is no role check). The wallet-facing calls stay open. With the Registry (Docker Compose or Helm), authentication is on, using the setup's Keycloak; with Credentials only, it's off unless you point it at your own provider. In production, the gateway refuses those three calls from outside: make them to the service directly.
+> **Authentication:** with `ENABLE_AUTH=true`, the issuer and verifier calls (`POST /oid4vc/offer`, `POST /vp/request` and `GET /vp/status/:id`) need an `Authorization: Bearer <token>` header, checked against the realm in `JWKS_URI` (any valid token from that realm). `OFFER_REQUIRES_STAFF=true` adds a [role check on offers](/credentials/wallets/wallet-integration#self-service-issuance). The wallet-facing calls stay open. With the Registry (Docker Compose or Helm), authentication is on, using the setup's Keycloak; with Credentials only, it's off unless you point it at your own provider. In production, the gateway refuses those three calls from outside: make them to the service directly.
 
 ## Run the walkthrough
 
@@ -39,7 +46,7 @@ On Kubernetes, port-forward the services at these same ports, as [Kubernetes (He
 
 ## 0. Discovery
 
-A wallet starts from the issuer's metadata. `credential_issuer` is the service's public address (`OID4VC_PUBLIC_URL`): proofs must be addressed to it. Addresses the service returns carry it too; `local` turns them into ones this machine can reach, which matters on Kubernetes, where the public address is in-cluster.
+A wallet starts from the issuer's metadata (the authorization server's is at `/.well-known/oauth-authorization-server`, or `/.well-known/openid-configuration`). `credential_issuer` is the service's public address (`OID4VC_PUBLIC_URL`): proofs must be addressed to it. Addresses the service returns carry it too; `local` turns them into ones this machine can reach, which matters on Kubernetes, where the public address is in-cluster.
 
 <<< @/deploy/compose/credentials/try-oid4vc.py#discovery{python}
 
@@ -60,14 +67,15 @@ The issuer metadata then lists one configuration per format, `<schemaId>_<format
 | `oid4vciConfig` field | What it is |
 | --- | --- |
 | `oid4vciEnabled` | Must be `true`, and the schema PUBLISHED, for wallets to be offered it |
-| `oid4vciFormats` | One or more of `jwt_vc_json`, `ldp_vc`, `vc+sd-jwt`, `mso_mdoc` (experimental). Defaults to `ldp_vc` |
+| `oid4vciFormats` | One or more of `jwt_vc_json`, `ldp_vc`, `dc+sd-jwt` (`vc+sd-jwt` means the same), `mso_mdoc` (experimental). Defaults to `ldp_vc` |
+| `disclosable` | (SD-JWT only) the claims the holder can reveal one by one. Defaults to all of them; applies to offers from `POST /oid4vc/offer`, not to [self-service issuance](/credentials/wallets/wallet-integration#self-service-issuance) |
 | `display` | Display metadata shown in the issuer metadata and wallets |
 | `vct` | (SD-JWT only) the credential type. Defaults to the schema name; a value that isn't a URI is published as `<PUBLIC_URL>/vct/<slug>` |
 | `mdoc` | (mso_mdoc only) `{ docType, namespace, elementMapping? }` per ISO/IEC 18013-5 |
 | `renderMethod` | (optional, experimental) a W3C VC Render Method template for `ldp_vc` and `jwt_vc_json` credentials: `{ type, name, url }` or `{ type, name, svg }` |
 
 ::: warning
-Updating a schema (`PUT /credential-schema/{id}/{ver}`) creates a new version without its `oid4vciConfig` in v2.1.0, so it stops being offered. Create a new schema instead.
+Updating a schema (`PUT /credential-schema/{id}/{ver}`) creates a new version without its `oid4vciConfig`, so it stops being offered. Create a new schema instead.
 :::
 
 ## 2. Issue a credential to the wallet
@@ -82,7 +90,7 @@ The wallet exchanges the offer's pre-authorized code for an access token and a `
 
 <<< @/deploy/compose/credentials/try-oid4vc.py#token{python}
 
-It proves it holds the holder's key, signing the `c_nonce` for the issuer's address. Here the Identity service signs for it, as the holder's DID is there:
+It proves it holds the holder's key, signing the `c_nonce` for the issuer's address, in a JWT whose header `typ` is `openid4vci-proof+jwt` (optional only with `DRAFT13_COMPAT_MODE=true`). Here the Identity service signs for it, as the holder's DID is there:
 
 <<< @/deploy/compose/credentials/try-oid4vc.py#proof{python}
 
@@ -92,7 +100,17 @@ With the access token and the proof, it gets the credential, which anyone can th
 
 <<< @/deploy/compose/credentials/try-oid4vc.py#credential{python}
 
-The credential is a JWT here (`jwt_vc_json`), signed by the schema's `author`. Verifying it gives `[{"expired":"OK","proof":"OK"}]`.
+The credential is a JWT here (`jwt_vc_json`), signed by the schema's `author`. Verifying it gives `[{"statusPolicy":"OK","expired":"OK","validFrom":"OK","proof":"OK"}]`.
+
+The response carries the credential twice, as `credentials[0].credential` (OpenID4VCI 1.0) and `credential` (draft wallets). The request may send the proof as `proof.jwt` or `proofs.jwt[0]`. An offer yields one credential.
+
+### Offer options
+
+`POST /oid4vc/offer` also takes:
+
+* `tx_code_required: true`: the response adds a 6-digit `tx_code`, returned only to you. Send it to the holder over a different channel from the QR code. The wallet sends it to the token endpoint as `tx_code` (`user_pin` in draft-13 mode); the third wrong code ends the offer.
+* `expiration_date`: an ISO 8601 date or date-time in the future, after which the credential is invalid.
+* `grant: "authorization_code"`: the holder signs in instead of using a code, and the claims come from your records. See [Self-service issuance](/credentials/wallets/wallet-integration#self-service-issuance).
 
 ## 3. Issuance failures
 
@@ -112,7 +130,7 @@ The holder signs a presentation of the credential for the verifier (`aud` is the
 
 <<< @/deploy/compose/credentials/try-oid4vc.py#vp-response{python}
 
-The response is `{"redirect_uri":null,"status":"ok"}`, and the status is `verified`, with seven checks: `holderSignature`, `nonce`, `audience`, `credentialSignatures`, `holderBinding`, `revocation` and `dcql`. See [what they cover](/credentials/wallets/wallet-integration) and their limits in v2.1.0 (revocation is checked only through a status list, which doesn't work in this release).
+The response is `{"redirect_uri":null,"status":"ok"}`, and the status is `verified`, with eight checks: `holderSignature`, `nonce`, `audience`, `credentialSignatures`, `holderBinding`, `expiry`, `revocation` and `dcql`. All are `OK` except `revocation`, which is `NOT_CHECKED` here because the docs' setups leave status lists off. See [what they cover](/credentials/wallets/wallet-integration#verifier-flow), and for PEX queries and error codes, [Verification results](/credentials/wallets/wallet-integration#verification-results).
 
 ## 5. Presentation failures
 
@@ -126,7 +144,7 @@ The issuance steps of section 2, as one function, `issue`, which takes a schema 
 
 <<< @/deploy/compose/credentials/try-oid4vc.py#issue-function{python}
 
-**`vc+sd-jwt`**, with selective disclosure: the credential is the signed JWT followed by one `~`-separated disclosure per claim, so a holder can reveal only some of them. The same schema offers it:
+**`dc+sd-jwt`**, with selective disclosure (the script asks for it by its earlier name, `vc+sd-jwt`, which is still accepted): the credential is the signed JWT followed by one `~`-separated disclosure per claim, so a holder can reveal only some of them. The same schema offers it:
 
 <<< @/deploy/compose/credentials/try-oid4vc.py#sd-jwt{python}
 
@@ -147,6 +165,8 @@ Every endpoint the service serves.
 <ApiOperation spec="oid4vc-api" path="/.well-known/openid-credential-issuer" method="get" />
 
 <ApiOperation spec="oid4vc-api" path="/.well-known/openid-configuration" method="get" />
+
+<ApiOperation spec="oid4vc-api" path="/.well-known/oauth-authorization-server" method="get" />
 
 <ApiOperation spec="oid4vc-api" path="/.well-known/jwks.json" method="get" />
 
@@ -179,5 +199,7 @@ Every endpoint the service serves.
 <ApiOperation spec="oid4vc-api" path="/vct/{slug}" method="get" />
 
 <ApiOperation spec="oid4vc-api" path="/.well-known/vct/vct/{slug}" method="get" />
+
+<ApiOperation spec="oid4vc-api" path="/qr" method="get" />
 
 <ApiOperation spec="oid4vc-api" path="/health" method="get" />

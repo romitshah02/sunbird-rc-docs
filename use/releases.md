@@ -5,16 +5,36 @@ title: "What's new"
 # What's new
 
 Registry and Credentials are both released from `sunbird-rc-core`, with the same version. The latest release is
-`v2.1.0`; the next, `v2.2.0`, is in development (see the [Roadmap](/learn/roadmap#next)).
+`v2.2.0`. See the [Roadmap](/learn/roadmap#next) for what comes next.
 
 | Product | Latest release | Released |
 | --- | --- | --- |
-| Registry | [`{{version:registry}}`](/registry/releases/{{version:registry}}) | 10 August 2026 |
-| Credentials | [`{{version:credentials}}`](/credentials/releases/{{version:credentials}}) | 10 August 2026 |
+| Registry | [`{{version:registry}}`](/registry/releases/{{version:registry}}) | 22 December 2026 |
+| Credentials | [`{{version:credentials}}`](/credentials/releases/{{version:credentials}}) | 22 December 2026 |
 
 Use a Registry release with a Credentials release it is listed with:
 
 {{version-compatibility}}
+
+## v2.2.0: Status lists, key providers and OpenID4VCI 1.0
+
+* **Status lists** work, with suspension and reason codes.
+* **Signing keys** can be kept in Vault Transit, Azure Key Vault or your own provider.
+* **Wallets** can request credentials themselves (OpenID4VCI 1.0), and verifiers can use Presentation Exchange.
+* **Registry:** no code changes.
+
+Read [Upgrading from v2.1.0](/credentials/releases/v2.2.0#upgrading-from-v2-1-0) first.
+
+
+**Released 22 December 2026** · Tagged `v2.2.0` · Registry and Credentials
+
+::: card
+[Registry v2.2.0](/registry/releases/v2.2.0)
+:::
+
+::: card
+[Credentials v2.2.0](/credentials/releases/v2.2.0)
+:::
 
 ## v2.1.0: Standards-based wallet interoperability
 

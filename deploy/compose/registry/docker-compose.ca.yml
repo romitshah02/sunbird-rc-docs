@@ -6,7 +6,7 @@
 #   COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:docker-compose.ca.yml   (in .env)
 services:
   registry-truststore:
-    image: ghcr.io/sunbird-rc/sunbird-rc-core:v2.1.0
+    image: ghcr.io/sunbird-rc/sunbird-rc-core:v2.2.0
     platform: linux/amd64
     user: root
     entrypoint:

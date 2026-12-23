@@ -305,7 +305,7 @@ Reference flows for one domain each, from creating records to issuing and verify
 * Generate a QR code requesting the credentials you need
 * The student scans it and approves what to share
 * Credentials arrive directly from the student’s wallet
-* Each one is checked instantly: the [issuer](/help/terminology#issuer)'s signature, and [revocation](/help/terminology#revocation) when the issuer publishes a status list (which doesn't work in {{version:credentials}})
+* Each one is checked instantly: the [issuer](/help/terminology#issuer)'s signature, and [revocation](/help/terminology#revocation) when the issuer publishes a status list (off by default)
 * The result appears on your screen, with nothing to chase and nothing to re-check manually
 
 == Português (Brasil)
@@ -315,7 +315,7 @@ Reference flows for one domain each, from creating records to issuing and verify
 * Gere um QR code solicitando as credenciais de que você precisa
 * O estudante escaneia e aprova o que será compartilhado
 * As credenciais chegam diretamente da carteira digital do estudante
-* Cada uma é verificada na hora: assinatura do emissor e, quando o emissor publica uma lista de status (que não funciona na {{version:credentials}}), revogação
+* Cada uma é verificada na hora: assinatura do emissor e, quando o emissor publica uma lista de status (desativada por padrão), revogação
 * O resultado aparece na sua tela, sem correr atrás de documentos e sem conferência manual
 
 == Español
@@ -325,7 +325,7 @@ Reference flows for one domain each, from creating records to issuing and verify
 * Genera un código QR que solicite las credenciales que necesitas
 * El estudiante lo escanea y aprueba lo que se va a compartir
 * Las credenciales llegan directamente desde la billetera digital del estudiante
-* Cada una se verifica al instante: firma del emisor y, cuando el emisor publica una lista de estado (que no funciona en la {{version:credentials}}), revocación
+* Cada una se verifica al instante: firma del emisor y, cuando el emisor publica una lista de estado (desactivada por defecto), revocación
 * El resultado aparece en tu pantalla, sin perseguir documentos y sin revisiones manuales
 ::::
 

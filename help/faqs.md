@@ -24,7 +24,7 @@ Yes. The Credentials services (identity, credential schema, credential issuance 
 
 ### What makes Sunbird RC verifiable credentials secure and tamper-evident?
 
-Each credential carries a digital signature made with the issuer's private key (Ed25519, RSA, or ES256 on P-256), which is held in HashiCorp Vault and never leaves the Identity service. Any change to the credential breaks the signature, and verifiers check it with the issuer's public key from its DID document. The QR code on a rendered credential links to its verify endpoint by default, or with `QR_TYPE=W3C_VC` contains the whole signed credential, encoded with MOSIP PixelPass. See [Standards and interoperability](/learn/standards-and-interoperability).
+Each credential carries a digital signature made with the issuer's private key (Ed25519, RSA, or ES256 on P-256), which is held in HashiCorp Vault (or another key provider you configure) and is never returned by an API. Any change to the credential breaks the signature, and verifiers check it with the issuer's public key from its DID document. The QR code on a rendered credential links to its verify endpoint by default, or with `QR_TYPE=W3C_VC` contains the whole signed credential, encoded with MOSIP PixelPass. See [Standards and interoperability](/learn/standards-and-interoperability).
 
 ### Can the credentials issued by Sunbird RC be in multiple languages?
 
@@ -32,7 +32,7 @@ Yes. A credential is rendered (as HTML or PDF) from a template attached to its s
 
 ### Are the credentials issued by Sunbird RC usable offline?
 
-Partly. A credential can be held and presented offline. Verifying it needs the issuer's public key (from its DID document), and checking revocation needs the issuer's deployment (in v2.1.0, verifying by id; the status list doesn't work). A verifier that has cached the issuer's DID document can check the signature offline, but cannot confirm revocation without the network.
+Partly. A credential can be held and presented offline. Verifying it needs the issuer's public key (from its DID document), and checking revocation needs the network: the issuer's [status list](/help/terminology#status-list) if it is turned on, otherwise verifying by id. A verifier that has cached the issuer's DID document and a status list can check offline, as of when the list was fetched.
 
 ### Does Sunbird RC support bulk issuance of credentials via file upload?
 
@@ -60,7 +60,7 @@ With Docker Compose, for development and production alike: see [Registry with Do
 
 ### How are the security and privacy concerns handled when working with verifiable identity?
 
-Credentials are signed with the issuer's private key, which is held in HashiCorp Vault and never returned; holders prove control of a credential with their own wallet key when presenting it. Registry data is protected by authentication, roles and ownership, field-level privacy, consent and, optionally, encryption of private fields. See [Security and privacy](/learn/security-and-privacy), which also lists what stays your responsibility.
+Credentials are signed with the issuer's private key, which is held in HashiCorp Vault (by default) and never returned; holders prove control of a credential with their own wallet key when presenting it. Registry data is protected by authentication, roles and ownership, field-level privacy, consent and, optionally, encryption of private fields. See [Security and privacy](/learn/security-and-privacy), which also lists what stays your responsibility.
 
 ### How can I follow updates?
 

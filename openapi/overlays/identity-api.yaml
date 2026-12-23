@@ -1,5 +1,5 @@
 # Additions for openapi/identity-api.yaml (identity-service), merged in by ApiOperation.vue.
-# Checked against services/identity-service at v2.1.0. The mdoc routes take untyped bodies, so the generated
+# Checked against services/identity-service at v2.2.0. The mdoc routes take untyped bodies, so the generated
 # spec has none for them.
 paths:
   # POST routes answer 201 (NestJS default; the code declares 200 in its Swagger decorators)
@@ -58,6 +58,7 @@ paths:
               example: { mdoc: omdkb2NUeXBl... }
   /utils/verify-mdoc:
     post:
+      description: Also checks that the issuer certificate's key is an issuing key of the DID it names.
       requestBody:
         required: true
         content:
@@ -67,6 +68,32 @@ paths:
               required: [mdoc]
               properties:
                 mdoc: { type: string, description: The base64url-encoded mdoc, example: omdkb2NUeXBl... }
+  /utils/verify-jwt:
+    post:
+      description: The token's issuer (iss, vc.issuer.id or issuer) must match the signing DID. Without a DID in the request, the token needs an iss claim.
+  /utils/verify-sd-jwt:
+    post:
+      description: A disclosure can't set iss, cnf, status, _sd, _sd_alg or a claim already in the signed payload.
+  /utils/verify-mdoc-issuer:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [certificate]
+              properties:
+                certificate: { type: string, description: 'The mdoc issuer certificate, base64-encoded DER', example: MIIB... }
+      responses:
+        '201':
+          description: Whether the certificate's key is an issuing key of the DID it names
+          content:
+            application/json:
+              example: { verified: true, issuer: 'did:rcw:issuer-id' }
+  /.well-known/jwks.json:
+    get:
+      description: Public keys that sign JWTs (each DID's JWT keys and P-256 keys). Revoked keys are left out. No token needed.
   /health:
     get:
       summary: Health check
@@ -75,4 +102,7 @@ paths:
 components:
   schemas:
     GenerateDidDTO:
+      required: [method]
       properties:
+        keyPairType: { description: 'Key type. Without it, follows SIGNING_ALGORITHM. Multikey is new in v2.2.0. azure-keyvault supports only JsonWebKey2020.', enum: [Multikey, Ed25519VerificationKey2020, Ed25519VerificationKey2018, RsaVerificationKey2018, JsonWebKey2020] }
+        withKey: { type: boolean, description: 'false creates an identifier-only DID with no key. Default true.', example: true, x-since: v2.2.0 }

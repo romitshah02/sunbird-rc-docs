@@ -14,10 +14,10 @@ How Sunbird RC protects registry data and signing keys, and what stays your resp
 | --- | --- | --- |
 | Authentication | OpenID Connect tokens from [Keycloak](/help/terminology#keycloak) (or another provider) | None in the docs' setups (Credential Issuance has none; the setups turn it off on Identity and Credential Schema): keep the services on a private network |
 | Authorization | Roles and record ownership, set per schema | None: whoever can reach a service can call it |
-| Data protection | Private and internal fields; optional encryption of private fields | Credentials are signed; private keys stay in [Vault](/help/terminology#vault) |
+| Data protection | Private and internal fields; optional encryption of private fields | Credentials are signed; private keys stay in [Vault](/help/terminology#vault) or your [key provider](/credentials/configure/signing-keys) |
 | [Consent](/help/terminology#consent) | Field-level consent carried in the token | The [holder](/help/terminology#holder) chooses what to disclose from their [wallet](/help/terminology#wallet) ([OpenID4VP](/help/terminology#openid4vp)) |
-| Audit | Audit records, on by default (`audit_enabled`), for entity types with an `<Entity>_Audit` schema | Not provided |
-| [Revocation](/help/terminology#revocation) | The Registry keeps a list of revoked credentials | Recorded in the database; see [Revocation](#revocation) for its limits |
+| Audit | Audit records, on by default (`audit_enabled`), for entity types with an `<Entity>_Audit` schema | A signing audit log in the Identity service |
+| [Revocation](/help/terminology#revocation) | The Registry keeps a list of revoked credentials | Recorded in the database; public status lists are opt-in; see [Revocation](#revocation) |
 
 ## Registry
 
@@ -56,23 +56,23 @@ so anyone who can reach them can issue, revoke and sign. The same goes for the R
 private network: in production their ports listen only on `BIND_ADDRESS`, and only the OID4VC service's wallet-facing
 routes are public. See [Credentials with Docker Compose](/credentials/install/docker-compose#production).
 
-**Keys in Vault.** The Identity service creates each issuer's private key (Ed25519, RSA or P-256) and stores it in
-HashiCorp Vault (KV v2); no API returns it. [Verifiers](/help/terminology#verifier) use the public key in the issuer's
+**Signing keys.** The Identity service creates each issuer's key (Ed25519, RSA or P-256) through its
+[key provider](/credentials/configure/signing-keys), by default HashiCorp Vault (KV v2); no API returns it. With Vault Transit or Azure Key Vault the key never leaves the key store. [Verifiers](/help/terminology#verifier) use the public key in the issuer's
 [DID](/help/terminology#did) document. The setups reach Vault over plain HTTP (`VAULT_BASE_URL` can be HTTPS): keep it on
 the private network. In production, give the Identity service a token limited to the key store, not the root token, and
-plan for unsealing after restarts, by hand or with auto-unseal (see [Kubernetes (Helm)](/use/kubernetes#vault-credentials)).
+plan for unsealing after restarts, by hand or with auto-unseal (see [Kubernetes (Helm)](/use/kubernetes#vault-credentials)). Every signing attempt is recorded in a [signing audit log](/credentials/configure/signing-keys#signing-audit-log).
 
 **Holder binding.** Through OpenID4VP, the holder proves control with their wallet key and discloses only what the
 query asks for. See [Wallet integration](/credentials/wallets/wallet-integration).
 
 ## Revocation
 
-* **Credentials:** revoking marks the credential revoked in the database, and in {{version:credentials}} only
-  verifying by id (`GET /credentials/{id}/verify`) reports it. The [status list](/help/terminology#status-list)
-  {{status:credentials-status-list}} doesn't work, so a verifier checking a credential it was handed, OpenID4VP included,
-  doesn't see the revocation. See [Revocation](/credentials/architecture/technical-specification#revocation).
+* **Credentials:** revoking or suspending is recorded in the database, and verifying by id
+  (`GET /credentials/{id}/verify`) reports it. A verifier checking a credential it was handed, OpenID4VP included, sees
+  it only with [status lists](/help/terminology#status-list) {{status:credentials-status-list}} on when the credential
+  was issued. See [Revocation](/credentials/architecture/technical-specification#revocation).
 * **Registry:** revoking, updating or deleting a record revokes its credential. Its Verify API returns `false` only
-  when you verify by id; verifying the whole credential still returns `true`. See [Entity APIs](/registry/api-reference/registry#revoke-a-credential).
+  when you verify by id; verifying the whole credential still returns `true`, unless status lists are on. See [Entity APIs](/registry/api-reference/registry#revoke-a-credential).
 
 ## What you are responsible for
 
@@ -82,8 +82,8 @@ Sunbird RC is software you run. You are responsible for:
   on everything public; the setup pages' production sections show how.
 * **Data protection compliance:** what personal data you hold, on what legal basis, for how long, under the law that
   applies to you.
-* **Key custody:** Vault, its unseal or recovery keys (kept apart from its data), and its backups: losing Vault loses
-  the issuers' keys. See [Backup and restore](/registry/configure/backup-and-restore).
+* **Key custody:** Vault (or your key store), its unseal or recovery keys (kept apart from its data), and its backups:
+  losing it loses the issuers' keys. See [Backup and restore](/registry/configure/backup-and-restore).
 * **Secrets and accounts:** every default password and secret changed, and the Keycloak admin console restricted.
 * **Operations:** backups, upgrades, monitoring and incident response. See [Troubleshooting](/use/troubleshooting).
 

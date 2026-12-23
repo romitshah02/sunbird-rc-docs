@@ -11,7 +11,21 @@ Registry release with the Credentials release it is listed with:
 
 {{version-compatibility}}
 
-## v2.1.0: OID4VCI wallet offers, security fixes (latest)
+## v2.2.0: rebuilt images
+
+Released with Credentials `v2.2.0`. The Registry's code is the same as in `v2.1.0`; the repository's gateway and
+Compose files change for the new Credentials features.
+
+
+*2026-12-22 · Registry and Credentials*
+
+::: card
+[v2.2.0: latest release](/registry/releases/v2.2.0)
+:::
+
+---
+
+## v2.1.0: OID4VCI wallet offers, security fixes
 
 *2026-08-10 · features, fixes*
 

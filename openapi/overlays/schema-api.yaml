@@ -1,5 +1,5 @@
 # Additions and corrections for openapi/schema-api.yaml (credential-schema), merged in by ApiOperation.vue.
-# Checked against services/credential-schema at v2.1.0. The generated spec describes the create and update
+# Checked against services/credential-schema at v2.2.0. The generated spec describes the create and update
 # bodies as the bare schema (VCModelSchema), but the service takes it wrapped with tags, status and
 # oid4vciConfig (CreateCredentialDTO); it also gets several parameters wrong.
 components:
@@ -95,6 +95,12 @@ components:
               items:
                 type: object
               description: Display metadata shown by wallets
+            disclosable:
+              type: array
+              x-since: v2.2.0
+              items:
+                type: string
+              description: (vc+sd-jwt) claims wallets can be given as selectively disclosable
             renderMethod:
               type: object
               description: 'W3C VC Render Method template (experimental; ldp_vc and jwt_vc_json only): type, name, and url or svg'
@@ -144,7 +150,10 @@ paths:
           description: Declared in the code but not read
     post:
       summary: Create a schema
-      description: The service gives the schema a did:schema id. The version defaults to 0.0.0.
+      description: >-
+        The service gives the schema a did:schema id, which has no DID document unless
+        RESOLVABLE_SCHEMA_IDS=true. The version defaults to 0.0.0. An invalid schema is refused with 400,
+        naming each problem.
       requestBody:
         required: true
         content:
@@ -186,7 +195,7 @@ paths:
         A body with only a status changes that version's status in place. Anything else creates a new version with the
         same id and deprecates the current one. For a DRAFT or DEPRECATED schema, a changed schema bumps the minor
         version and other changes the patch version; for a PUBLISHED schema, a changed schema bumps the major version
-        and other changes the minor version. A REVOKED schema cannot be updated. In v2.1.0 the new version does
+        and other changes the minor version. A REVOKED schema cannot be updated. The new version does
         not keep the schema's oid4vciConfig, so it is no longer offered to wallets.
       parameters:
         - name: id

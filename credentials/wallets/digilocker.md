@@ -11,7 +11,7 @@ Covers pulling Sunbird RC-issued certificates into the DigiLocker wallet.
 This page describes the `digilocker-certificate-api` add-on: a separate service that answers DigiLocker's pull URI requests. As its configuration below shows (a Registry schema and an `osid` search filter), it looks up **Registry** entities and returns the certificate as a PDF; it is not one of the Credentials services (Identity, Credential Schema, Credential Issuance, OID4VC).
 
 * **Image:** `ghcr.io/sunbird-rc/sunbird-rc-digilocker-certificate-api`, last listed at `v1.0.1` alongside Registry v2.1.0. It listens on port 8087.
-* **Code:** not in `sunbird-rc-core` at v2.1.0. The full `sunbird-rc-core` Compose file still declares the service (with `DIGILOCKER_HMAC_AUTHKEY`, `DIGILOCKER_AUTH_KEYNAME: x-digilocker-hmac` and a Keycloak `admin-api` client secret) and mounts its mapping files from `services/digilocker-certificate-api/config/`, but that folder is no longer in the repository.
+* **Code:** not in `sunbird-rc-core` at v2.2.0. The full `sunbird-rc-core` Compose file still declares the service (with `DIGILOCKER_HMAC_AUTHKEY`, `DIGILOCKER_AUTH_KEYNAME: x-digilocker-hmac` and a Keycloak `admin-api` client secret) and mounts its mapping files from `services/digilocker-certificate-api/config/`, but that folder is no longer in the repository.
 * **Not included** in this site's [Docker Compose](/registry/install/docker-compose#not-included) or Helm setups, and no gateway route for it ships: you route `/digilocker/` to it yourself.
 * **Not tested** with Registry v2.1.0 or Credentials {{version:credentials}}.
 :::

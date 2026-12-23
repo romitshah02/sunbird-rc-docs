@@ -80,7 +80,7 @@ const commitsFor = (p) => {
   return git('log', '--no-merges', '--format=%s', `${previous[p]}..${version}`, '--', ...paths).trim().split('\n').filter(Boolean)
 }
 const composeAtTag = (() => { try { return git('show', `${version}:docker-compose.yml`) } catch { return '' } })()
-if (!opt('--core')) rmSync(core, { recursive: true, force: true })
+if (!opt('--core')) process.on('exit', () => rmSync(core, { recursive: true, force: true }))
 
 const ghRelease = await (async () => {
   const res = await github(`releases/tags/${version}`)

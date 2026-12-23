@@ -287,6 +287,8 @@ spec:
 - { name: SCHEMA_BASE_URL, value: "http://credential-schema:3333" }
 - { name: CREDENTIAL_SERVICE_BASE_URL, value: "http://credential:3000" }
 - { name: STATUS_LIST_ENABLED, value: {{ .Values.credentials.statusList | quote }} }
+- { name: CREDENTIAL_SERVICE_PUBLIC_URL, value: {{ .Values.credentials.publicUrl | quote }} }
+- { name: STATUS_LIST_CREDENTIAL_VERSION, value: {{ .Values.credentials.statusListCredentialVersion | quote }} }
 - { name: QR_TYPE, value: "" }
 {{- end -}}
 

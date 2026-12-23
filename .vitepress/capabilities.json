@@ -97,9 +97,34 @@
     {
       "id": "credentials-dids",
       "product": "credentials",
-      "name": "Issuer DIDs (did:rcw, did:web) with keys held in Vault",
+      "name": "Issuer DIDs (did:rcw, did:web) with keys held in Vault by default",
       "status": "released",
       "page": "/credentials/architecture/technical-specification#did-and-key-generation"
+    },
+    {
+      "id": "credentials-key-providers",
+      "product": "credentials",
+      "name": "Other key stores: Vault Transit, Azure Key Vault or your own module",
+      "status": "opt-in",
+      "since": "v2.2.0",
+      "page": "/credentials/configure/signing-keys",
+      "note": "Azure: P-256 only"
+    },
+    {
+      "id": "credentials-key-authority",
+      "product": "credentials",
+      "name": "Key authority checks on signing",
+      "status": "opt-in",
+      "since": "v2.2.0",
+      "page": "/credentials/configure/signing-keys#key-authority"
+    },
+    {
+      "id": "credentials-signing-audit",
+      "product": "credentials",
+      "name": "Signing audit log",
+      "status": "released",
+      "since": "v2.2.0",
+      "page": "/credentials/configure/signing-keys#signing-audit-log"
     },
     {
       "id": "credentials-schemas",
@@ -115,7 +140,7 @@
       "name": "W3C verifiable credential issuance, verification and revocation",
       "status": "released",
       "page": "/credentials/architecture/technical-specification#credential-issuance-api",
-      "note": "Revocation is seen only by verifying a credential by id through your deployment"
+      "note": "Verifiers outside your deployment see revocation only with status lists on"
     },
     {
       "id": "credentials-standalone",
@@ -135,14 +160,23 @@
     {
       "id": "credentials-ldp-vc",
       "product": "credentials",
-      "name": "Credential format ldp_vc (JSON-LD with Ed25519Signature2020, Ed25519Signature2018 or RsaSignature2018 proofs)",
+      "name": "Credential format ldp_vc (JSON-LD with Ed25519Signature2020, Ed25519Signature2018, RsaSignature2018 or Data Integrity proofs)",
       "status": "released",
       "page": "/learn/standards-and-interoperability#formats-and-proofs"
     },
     {
+      "id": "credentials-data-integrity",
+      "product": "credentials",
+      "name": "Data Integrity proofs (eddsa-rdfc-2022, ecdsa-rdfc-2019)",
+      "status": "released",
+      "since": "v2.2.0",
+      "page": "/credentials/configure/signing-keys#proof-types",
+      "note": "Chosen by the issuer's key type"
+    },
+    {
       "id": "credentials-jwt-formats",
       "product": "credentials",
-      "name": "Credential formats jwt_vc_json and vc+sd-jwt (selective disclosure)",
+      "name": "Credential formats jwt_vc_json and dc+sd-jwt (selective disclosure)",
       "status": "released",
       "since": "v2.1.0",
       "page": "/learn/standards-and-interoperability#formats-and-proofs"
@@ -159,24 +193,32 @@
     {
       "id": "credentials-status-list",
       "product": "credentials",
-      "name": "Revocation status list (RevocationList2020)",
-      "status": "experimental",
-      "since": "v2.1.0",
-      "page": "/credentials/architecture/technical-specification#revocation",
-      "note": "Doesn't work in v2.1.0: allocating an entry fails, so no credential gets one"
+      "name": "Status lists (W3C Bitstring, IETF token): revocation and suspension",
+      "status": "opt-in",
+      "since": "v2.2.0",
+      "page": "/credentials/architecture/technical-specification#status-lists"
     },
     {
       "id": "credentials-oid4vci",
       "product": "credentials",
-      "name": "Wallet issuance via OpenID4VCI, pre-authorized code flow",
+      "name": "Wallet issuance via OpenID4VCI, pre-authorized code flow with optional transaction code",
       "status": "opt-in",
       "since": "v2.1.0",
-      "page": "/credentials/wallets/wallet-integration#how-the-oid4vc-service-works"
+      "page": "/credentials/wallets/wallet-integration#how-the-oid4vc-service-works",
+      "note": "Pre-authorized issuance fails in v2.2.0: the access token is rejected"
+    },
+    {
+      "id": "credentials-self-service",
+      "product": "credentials",
+      "name": "Self-service wallet issuance: OpenID4VCI authorization code flow with your OpenID Connect provider",
+      "status": "opt-in",
+      "since": "v2.2.0",
+      "page": "/credentials/wallets/wallet-integration#self-service-issuance"
     },
     {
       "id": "credentials-oid4vp",
       "product": "credentials",
-      "name": "Wallet presentation via OpenID4VP, with DCQL queries",
+      "name": "Wallet presentation via OpenID4VP, with DCQL or Presentation Exchange",
       "status": "opt-in",
       "since": "v2.1.0",
       "page": "/credentials/wallets/wallet-integration"

@@ -33,7 +33,7 @@ Capabilities that need both components are on [Core capabilities](/learn/core-ca
 
 ## Integrate
 
-* [Issue credentials from your own system](/credentials/guides/issue-from-your-system): issue, verify and revoke, step by step.
+* [Issue credentials from your own system](/credentials/guides/issue-from-your-system): issue, verify, suspend and revoke, step by step.
 * [Wallet integration (OpenID4VC)](/credentials/wallets/wallet-integration), for wallets and [verifiers](/help/terminology#verifier).
 * The API reference: [Identity](/credentials/api-reference/identity-service-apis),
   [Credential schema](/credentials/api-reference/credential-schema-apis),

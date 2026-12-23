@@ -1,7 +1,7 @@
 # Deploying Sunbird RC
 
-The supported, tested ways to run Sunbird RC (Registry v2.1.0, Credentials v2.1.0). The docs' setup pages take
-their commands and files from here, and every setup is tested by following those pages (see
+The supported ways to run Sunbird RC (Registry v2.2.0, Credentials v2.2.0; last tested with v2.1.0). The docs' setup pages take
+their commands and files from here, and setups are tested by following those pages (see
 [`testing/`](../testing/README.md)).
 
 | Folder | What it runs | For | Docs page |

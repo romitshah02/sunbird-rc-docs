@@ -142,7 +142,9 @@ To check a credential, send its id to the [Verify API](/registry/api-reference/o
 
 <<< @/deploy/compose/registry/try.py#verify-revoke{python}
 
-It prints `true`, then `SUCCESSFUL`, then `false`. Verify by id after revoking: verifying the whole credential document doesn't check revocation. (To verify the whole document after revoking anyway, save it first: once it's revoked, the Registry returns 500 for it.) Records created by invitation have no credential, so asking for one (`Accept: application/vc+ld+json`) returns 500. See [Signature V1 or V2](/registry/develop/source-code#signature-v1-or-v2).
+It prints `true`, then `SUCCESSFUL`, then `false`. Verify by id after revoking: verifying the whole credential document doesn't check revocation unless status lists are on. (To verify the whole document after revoking anyway, save it first: once it's revoked, the Registry returns 500 for it.) Records created by invitation have no credential, so asking for one (`Accept: application/vc+ld+json`) returns 500. See [Signature V1 or V2](/registry/develop/source-code#signature-v1-or-v2).
+
+Status lists are off by default. `STATUS_LIST_ENABLED=true` in `.env` adds them to new credentials; also set `CREDENTIAL_SERVICE_PUBLIC_URL` to the address verifiers reach, and `STATUS_LIST_CREDENTIAL_VERSION=2.0` if your template uses the VC 1.1 context. See [Status lists](/credentials/architecture/technical-specification#status-lists). These docs haven't tested this.
 
 ::: info
 Vault runs in dev mode in this setup: in memory, so the issuer's keys are lost when it stops. [Production](#production) runs it as a server.
@@ -169,7 +171,7 @@ These services are in the full `sunbird-rc-core` Compose file but not in this se
 
 Production runs from the same files, with [`docker-compose.prod.yml`]({{repo-url}}/deploy/compose/registry/docker-compose.prod.yml) and an [`nginx/`]({{repo-tree}}/deploy/compose/registry/nginx) folder on top. If you tried the setup on this machine first, remove it (`down -v`, see [Stop and clean up](#stop-and-clean-up)): production starts with new secrets and Vault as a server. The production files change these things:
 
-* **One way in.** nginx, with `sunbird-rc-core`'s image and routes (plus the OID4VC keys and credential documents, and refusals for the issuer calls; `ldp_vc` credentials still name the service's internal address for their contexts, see the [limits](/credentials/wallets/wallet-integration)), serves everything at one address over HTTPS (ports 80 and 443, with your certificate): `/registry/`, `/auth/` (Keycloak), `/claim-ms/`, and `/oid4vc/`, `/vp/` and `/.well-known/` for wallets. The other services publish no port, apart from the private ones below.
+* **One way in.** nginx, with `sunbird-rc-core`'s image and routes (plus the OID4VC keys and credential documents, and refusals for the issuer calls), serves everything at one address over HTTPS (ports 80 and 443, with your certificate): `/registry/`, `/auth/` (Keycloak), `/claim-ms/`, `GET /credentials/status-list/`, and `/oid4vc/`, `/vp/` and `/.well-known/` for wallets (not `/.well-known/oauth-authorization-server`). The other services publish no port, apart from the private ones below.
 * **Tokens for the public address.** Keycloak issues tokens with its public address as issuer, and the Registry (and the OID4VC service) check them against it.
 * **Issuer calls stay private.** nginx refuses creating OID4VC offers and presentation requests, and reading their status, from outside. Your systems reach the Credentials services on `BIND_ADDRESS` (`127.0.0.1` unless you set it in `.env`, never a public address): Identity on 3332 and Credential Schema on 3333 (for issuer DIDs and schemas), Credential Issuance on 3000, and OID4VC on 3400 (with a token).
 * **Vault as a server.** Its data is kept on a volume; you initialise it once and unseal it after every restart.

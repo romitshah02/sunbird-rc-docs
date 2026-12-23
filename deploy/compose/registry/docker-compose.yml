@@ -81,7 +81,7 @@ services:
     restart: 'no'
 
   registry:
-    image: ghcr.io/sunbird-rc/sunbird-rc-core:v2.1.0
+    image: ghcr.io/sunbird-rc/sunbird-rc-core:v2.2.0
     platform: linux/amd64
     ports: ['8081:8081']
     depends_on:
@@ -144,7 +144,7 @@ services:
 
   # Attestation claims
   claim-ms:
-    image: ghcr.io/sunbird-rc/sunbird-rc-claim-ms:v2.1.0
+    image: ghcr.io/sunbird-rc/sunbird-rc-claim-ms:v2.2.0
     platform: linux/amd64
     ports: ['8082:8082']
     depends_on:
@@ -186,7 +186,7 @@ services:
 
   # Each Credentials service keeps its tables in its own schema (?schema=...), apart from the Registry's and Keycloak's
   identity:
-    image: ghcr.io/sunbird-rc/sunbird-rc-identity-service:v2.1.0
+    image: ghcr.io/sunbird-rc/sunbird-rc-identity-service:v2.2.0
     platform: linux/amd64
     profiles: ['credentials']
     ports: ['3332:3332']
@@ -211,7 +211,7 @@ services:
       retries: 60
 
   credential-schema:
-    image: ghcr.io/sunbird-rc/sunbird-rc-credential-schema:v2.1.0
+    image: ghcr.io/sunbird-rc/sunbird-rc-credential-schema:v2.2.0
     platform: linux/amd64
     profiles: ['credentials']
     ports: ['3333:3333']
@@ -228,7 +228,7 @@ services:
       retries: 60
 
   credential:
-    image: ghcr.io/sunbird-rc/sunbird-rc-credentials-service:v2.1.0
+    image: ghcr.io/sunbird-rc/sunbird-rc-credentials-service:v2.2.0
     platform: linux/amd64
     profiles: ['credentials']
     ports: ['3000:3000']
@@ -240,6 +240,10 @@ services:
       SCHEMA_BASE_URL: http://credential-schema:3333
       CREDENTIAL_SERVICE_BASE_URL: http://localhost:3000
       STATUS_LIST_ENABLED: ${STATUS_LIST_ENABLED:-false}
+      # Needed with status lists on: the public address credentials name their status list at, and 2.0 to issue
+      # VC 1.1 requests as VC 2.0
+      CREDENTIAL_SERVICE_PUBLIC_URL: ${CREDENTIAL_SERVICE_PUBLIC_URL:-}
+      STATUS_LIST_CREDENTIAL_VERSION: ${STATUS_LIST_CREDENTIAL_VERSION:-}
       QR_TYPE: ''
       ENABLE_AUTH: 'false'
       JWKS_URI: ''
@@ -250,7 +254,7 @@ services:
 
   # --- Profile "oid4vc": OpenID4VCI and OpenID4VP for wallets (with the credentials profile) ---
   oid4vc-service:
-    image: ghcr.io/sunbird-rc/sunbird-rc-oid4vc-service:v2.1.0
+    image: ghcr.io/sunbird-rc/sunbird-rc-oid4vc-service:v2.2.0
     platform: linux/amd64
     profiles: ['oid4vc']
     ports: ['3400:3400']

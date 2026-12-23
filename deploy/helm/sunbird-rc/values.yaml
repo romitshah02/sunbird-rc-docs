@@ -64,7 +64,7 @@ keycloak:
 registry:
   # The Registry, with Keycloak and (registry.claims) the Claims service. false for Credentials only
   enabled: true
-  image: ghcr.io/sunbird-rc/sunbird-rc-core:v2.1.0
+  image: ghcr.io/sunbird-rc/sunbird-rc-core:v2.2.0
   replicas: 2
   claims: true
   # Signed credentials from records (Signature V2): needs credentials.enabled
@@ -79,7 +79,7 @@ registry:
     limits: { memory: 2Gi }
 
 claimMs:
-  image: ghcr.io/sunbird-rc/sunbird-rc-claim-ms:v2.1.0
+  image: ghcr.io/sunbird-rc/sunbird-rc-claim-ms:v2.2.0
   replicas: 2
   resources:
     requests: { cpu: 250m, memory: 512Mi }
@@ -94,14 +94,18 @@ schemas:
 credentials:
   enabled: false
   statusList: false
+  # With statusList on: the public address credentials name their status list at (the gateway serves
+  # /credentials/status-list/), and "2.0" to issue VC 1.1 requests as VC 2.0
+  publicUrl: ""
+  statusListCredentialVersion: ""
   identity:
-    image: ghcr.io/sunbird-rc/sunbird-rc-identity-service:v2.1.0
+    image: ghcr.io/sunbird-rc/sunbird-rc-identity-service:v2.2.0
     replicas: 2
   credentialSchema:
-    image: ghcr.io/sunbird-rc/sunbird-rc-credential-schema:v2.1.0
+    image: ghcr.io/sunbird-rc/sunbird-rc-credential-schema:v2.2.0
     replicas: 2
   credential:
-    image: ghcr.io/sunbird-rc/sunbird-rc-credentials-service:v2.1.0
+    image: ghcr.io/sunbird-rc/sunbird-rc-credentials-service:v2.2.0
     replicas: 2
   resources:
     requests: { cpu: 250m, memory: 512Mi }
@@ -111,7 +115,7 @@ credentials:
 # replica unless redisUrl is set.
 oid4vc:
   enabled: false
-  image: ghcr.io/sunbird-rc/sunbird-rc-oid4vc-service:v2.1.0
+  image: ghcr.io/sunbird-rc/sunbird-rc-oid4vc-service:v2.2.0
   redisUrl: ""
   # The DID that signs wallets' access tokens, and the issuer for schemas without an author. Empty: the service
   # creates a temporary one through the Identity service each time it starts. In production, create a DID once (POST

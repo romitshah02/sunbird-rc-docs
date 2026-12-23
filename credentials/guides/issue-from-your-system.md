@@ -86,7 +86,7 @@ The schema says what a credential of this kind contains: a JSON Schema for `cred
 
 <<< @/deploy/compose/credentials/try.py#schema{python}
 
-The service rejects a schema without these, with an unhelpful `[object Object]` message:
+The service rejects a schema without these (400, naming each problem):
 
 * the inner schema needs `$id`, `$schema`, `description`, `type`, `properties`, `required` and `additionalProperties`;
 * with `"additionalProperties": false`, list `id` among the properties if your credentials will have a subject id, or issuing fails with "must NOT have additional properties".
@@ -101,7 +101,7 @@ When a record in your system is ready to be certified, issue a credential from i
 
 <<< @/deploy/compose/credentials/try.py#issue{python}
 
-The response holds the signed credential, an `ldp_vc` with an `Ed25519Signature2020` proof. Store its `id` with your record, so you can revoke it later. Give the [holder](/help/terminology#holder) the credential however suits you: a download, an email, or a [wallet](/help/terminology#wallet) (see [Deliver to wallets](#deliver-to-wallets)).
+The response holds the signed credential, an `ldp_vc` with an `Ed25519Signature2020` proof. Store its `id` with your record, so you can revoke it later. The id is only a reference: it doesn't resolve as a DID. Give the [holder](/help/terminology#holder) the credential however suits you: a download, an email, or a [wallet](/help/terminology#wallet) (see [Deliver to wallets](#deliver-to-wallets)).
 
 The `@vocab` entry in `@context` maps your own claim names (`name`, `course`, `grade`) to IRIs; for production, publish a proper JSON-LD context for your credential type.
 :::
@@ -114,11 +114,11 @@ Verify it by id, or by sending the credential itself; both go through your deplo
 <<< @/deploy/compose/credentials/try.py#verify{python}
 
 ```json
-{"status":"ISSUED","checks":[{"revoked":"OK","expired":"OK","proof":"OK"}]}
-{"checks":[{"expired":"OK","proof":"OK"}]}
+{"verified":true,"status":"ISSUED","checks":[{"revoked":"OK","statusPolicy":"OK","expired":"OK","validFrom":"OK","proof":"OK"}], ...}
+{"verified":true,"checks":[{"statusPolicy":"OK","expired":"OK","validFrom":"OK","proof":"OK"}], ..., "warnings":["status not checked: NO_STATUS_ENTRY"]}
 ```
 
-Verifying the credential itself has no `revoked` check; see step 7.
+`verified` is the verdict. Verifying the credential itself has no `revoked` check, because this setup issues without a [status list](#status-lists). For all the fields, see [Credential Verification API](/credentials/architecture/technical-specification#credential-verification-api).
 :::
 
 ::: step
@@ -151,13 +151,34 @@ When the record behind a credential changes or is withdrawn, revoke the credenti
 
 ```
 REVOKED
-{"status":"REVOKED","checks":[{"revoked":"NOK","expired":"OK","proof":"OK"}]}
+{"verified":false,"status":"REVOKED","checks":[{"revoked":"NOK","statusPolicy":"NOK","expired":"OK","validFrom":"OK","proof":"OK"}], ...}
 ```
 
-Verifying by id now reports it revoked. Verifying the credential document doesn't, because [revocation](/help/terminology#revocation) is only recorded in this deployment's database. `STATUS_LIST_ENABLED=true` is meant to add a RevocationList2020 status entry to each credential for verifiers who only hold the credential, but in v2.1.0 allocating the entry fails and credentials are issued without one (see [Revocation](/credentials/architecture/technical-specification#revocation)). Until that is fixed, verifiers must verify by id through your deployment to see revocations. See also [Revocation and status](/learn/standards-and-interoperability#revocation-and-status).
+Verifying by id now reports it revoked. Verifying the credential document doesn't, unless the credential has a [status list](#status-lists) entry.
+
+To record why, revoke with a reason code instead of `DELETE`:
+
+```bash
+curl -X POST "http://localhost:3000/credentials/$CREDENTIAL_ID/revoke" \
+  -H 'Content-Type: application/json' -d '{"reasonCode": "ISSUED_IN_ERROR"}'
+```
+
+`GET /credentials/status-reasons` lists the codes. Revocation is permanent; to pause a credential instead, use `/suspend` and `/reinstate` (which need status lists). `GET /credentials/{id}/status-history` shows what changed and when.
 :::
 
 :::::
+
+## Status lists
+
+With status lists, a verifier who holds only the credential can see that it is revoked or suspended. To turn them on, set `STATUS_LIST_ENABLED=true` in `.env`, add this to the `environment:` of the `credential` service in the Compose file, and restart it:
+
+```yaml
+CREDENTIAL_SERVICE_PUBLIC_URL: https://credentials.example.org   # where verifiers reach the status lists
+```
+
+Then `ldp_vc` requests must use the VC 2.0 context (`https://www.w3.org/ns/credentials/v2`, with `validFrom` and `validUntil`). The request in step 3, and so `try.py`, uses 1.1 and is refused with a 400 unless you also add `STATUS_LIST_CREDENTIAL_VERSION: '2.0'` there, which converts it.
+
+Make only `GET /credentials/status-list/` public, and use a `did:web` issuer so outside verifiers can check the signatures. See [Status lists](/credentials/architecture/technical-specification#status-lists).
 
 ## Deliver to wallets
 
@@ -171,7 +192,7 @@ The example is for local use. Before issuing real credentials:
 * **Vault.** The example runs Vault in dev mode: in memory, so the issuer's keys are lost when it stops. The [production setup](/credentials/install/docker-compose#production) runs it as a server, with storage and unsealing.
 * **Secrets.** Change `POSTGRES_PASSWORD` and `VAULT_TOKEN`, and keep them out of version control.
 * **DIDs.** Use `did:web` for issuers whose credentials are verified outside your deployment.
-* **Revocation.** Decide whether verifiers need to see revocations. In v2.1.0 they can only by verifying by id through your deployment (`GET /credentials/{id}/verify`), because the [status list](/help/terminology#status-list) doesn't work yet.
+* **Revocation.** Decide whether verifiers need to see revocations without calling you. If so, turn on [status lists](#status-lists) before you issue: an entry can't be added to a credential later.
 
 ## Reference
 

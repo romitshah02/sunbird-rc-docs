@@ -1,14 +1,32 @@
 # Additions for openapi/oid4vc-api.yaml (oid4vc-service), merged in by ApiOperation.vue.
-# Checked against services/oid4vc-service at v2.1.0. Its controllers take untyped bodies, so the generated spec
+# Checked against services/oid4vc-service at v2.2.0. Its controllers take untyped bodies, so the generated spec
 # has none. The issuer and verifier routes (offer, vp/request, vp/status) need a bearer token only when
 # ENABLE_AUTH=true; credential, deferred and notification take the access token from the token endpoint.
 x-wallet-token: &wallet-token
   - { name: authorization, in: header, required: true, description: 'Bearer {access_token} from POST /oid4vc/token', schema: { type: string } }
 paths:
+  /.well-known/oauth-authorization-server:
+    get:
+      summary: OAuth 2.0 authorization server metadata (same document as openid-configuration)
+      tags: [OID4VCI Metadata]
+      responses:
+        '200':
+          description: The metadata
+  /qr:
+    get:
+      summary: Render a string as a QR code PNG
+      tags: [Health]
+      parameters:
+        - { name: data, in: query, required: true, description: 'Up to 4096 characters', schema: { type: string } }
+      responses:
+        '200':
+          description: A 240 px PNG (Cache-Control no-store)
+        '400':
+          description: data is missing, too long or can't be encoded
   /oid4vc/offer:
     post:
       summary: Create a credential offer
-      description: Called by the issuer (or the Registry). Needs a bearer token when ENABLE_AUTH=true.
+      description: Called by the issuer (or the Registry). Needs a bearer token when ENABLE_AUTH=true, and the staff role when OFFER_REQUIRES_STAFF=true.
       requestBody:
         required: true
         content:
@@ -23,13 +41,16 @@ paths:
                     The schema id, or schemaId_<format> for a schema with several formats, as listed in the issuer
                     metadata
                   example: did:schema:schema-id
-                format: { type: string, enum: [ldp_vc, jwt_vc_json, vc+sd-jwt, mso_mdoc], description: "Defaults to the schema's first format. mso_mdoc is experimental" }
+                format: { type: string, enum: [ldp_vc, jwt_vc_json, dc+sd-jwt, vc+sd-jwt, mso_mdoc], description: "Defaults to the schema's first format. mso_mdoc is experimental" }
                 claims: { type: object, description: The credentialSubject claims to issue, example: { name: Jane Doe } }
                 tags: { type: array, items: { type: string }, description: Tags for the issued credential }
-                deferred_claim_id: { type: string, description: 'Ties the offer to a Registry claim. Deferred issuance is a placeholder in v2.1.0: the claim is treated as ready, so the credential is issued immediately' }
+                tx_code_required: { type: boolean, x-since: v2.2.0, description: 'Require a 6-digit transaction code; pre-authorized grant only' }
+                grant: { type: string, x-since: v2.2.0, enum: [pre-authorized_code, authorization_code], description: 'Defaults to pre-authorized_code. authorization_code needs an OIDC provider' }
+                expiration_date: { type: string, x-since: v2.2.0, description: 'ISO 8601, in the future; the credential is invalid after it' }
+                deferred_claim_id: { type: string, description: 'Ties the offer to a Registry claim. Deferred issuance is a placeholder: the claim is treated as ready, so the credential is issued immediately' }
       responses:
         '201':
-          description: The offer, with a QR payload for the wallet
+          description: The offer, with a QR payload for the wallet. With tx_code_required, also tx_code
           content:
             application/json:
               example:
@@ -50,6 +71,7 @@ paths:
               type: object
               required: [grant_type, pre-authorized_code]
               properties:
+                tx_code: { type: string, x-since: v2.2.0, description: 'If the offer requires one (user_pin in draft-13 mode)' }
                 grant_type: { type: string, example: 'urn:ietf:params:oauth:grant-type:pre-authorized_code' }
                 pre-authorized_code: { type: string, description: From the offer's grants, example: '{pre-authorized-code}' }
       responses:
@@ -59,7 +81,7 @@ paths:
             application/json:
               example: { access_token: ..., token_type: Bearer, expires_in: 300, c_nonce: ..., c_nonce_expires_in: 300 }
         '400':
-          description: The code is unknown, expired or already used (each code works once)
+          description: The code is unknown, expired or already used (each code works once), or tx_code is missing or wrong (the third wrong one ends the offer)
           content:
             application/json:
               example: { statusCode: 400, message: 'invalid_grant: bad or used code', error: Bad Request }
@@ -74,6 +96,7 @@ paths:
   /oid4vc/credential:
     post:
       summary: 'Credential endpoint: verifies PoP, issues signed VC'
+      description: With an OIDC provider configured, also accepts its access token, and builds the claims from the holder's record.
       parameters: *wallet-token
       requestBody:
         required: true
@@ -81,23 +104,24 @@ paths:
           application/json:
             schema:
               type: object
-              required: [proof]
               properties:
+                proofs: { type: object, x-since: v2.2.0, description: 'OpenID4VCI 1.0 form, proofs.jwt[]; only the first is used. Send this or proof' }
+                credential_configuration_id: { type: string, x-since: v2.2.0, description: 'With a provider token: the credential wanted (or credential_identifier, vct, or credential_definition.type)' }
                 proof:
                   type: object
-                  description: Proof of possession, signed by the holder's key over the c_nonce
+                  description: Proof of possession, signed by the holder's key over the c_nonce. Its header typ is openid4vci-proof+jwt
                   properties:
                     proof_type: { type: string, example: jwt }
                     jwt: { type: string, example: eyJhbGciOiJFUzI1NiJ9... }
       responses:
         '200':
-          description: The credential. (A transaction_id is never returned in v2.1.0, because deferred issuance is a placeholder.)
+          description: The credential, also as credentials[0].credential. (Deferred issuance is a placeholder, so no transaction_id is returned.)
           content:
             application/json:
-              example: { credential: eyJhbGciOiJFUzI1NiJ9..., c_nonce: ..., format: jwt_vc_json }
+              example: { credential: eyJhbGciOiJFUzI1NiJ9..., credentials: [{ credential: eyJhbGciOiJFUzI1NiJ9... }], c_nonce: ..., format: jwt_vc_json }
   /oid4vc/deferred:
     post:
-      description: Placeholder in v2.1.0. Credentials are always issued immediately, so no transaction_id is ever handed out.
+      description: Placeholder. Credentials are always issued immediately, so no transaction_id is ever handed out. Only the access token that opened a transaction can collect it.
       parameters: *wallet-token
       requestBody:
         required: true
@@ -128,18 +152,20 @@ paths:
           description: Logged; no body
   /vp/request:
     post:
-      summary: Create a presentation request (DCQL)
+      summary: Create a presentation request (DCQL or Presentation Exchange)
       description: >-
         Called by the verifier. Needs a bearer token when ENABLE_AUTH=true. The request object is signed (JAR)
-        unless OID4VP_SIGN_REQUEST=false or the body has "signed": false.
+        unless OID4VP_SIGN_REQUEST=false or the body has "signed": false. Send exactly one of dcql_query or
+        presentation_definition.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [dcql_query]
               properties:
+                presentation_definition: { type: object, x-since: v2.2.0, description: A DIF Presentation Exchange 2.0 definition }
+                client_metadata: { type: object, x-since: v2.2.0, description: Copied into the request object }
                 dcql_query:
                   type: object
                   description: The credentials and claims requested
@@ -167,27 +193,32 @@ paths:
           application/x-www-form-urlencoded:
             schema:
               type: object
-              required: [state, vp_token]
+              required: [state]
               properties:
+                presentation_submission: { type: string, x-since: v2.2.0, description: 'JSON; required for a presentation_definition request' }
+                error: { type: string, x-since: v2.2.0, description: 'Instead of vp_token, for example access_denied' }
+                error_description: { type: string, x-since: v2.2.0 }
                 state: { type: string, description: From the request object, example: '{state}' }
                 vp_token:
                   type: string
                   description: >-
-                    A JSON object keyed by the DCQL credential query id, each value an array of presentations, sent
-                    JSON-encoded. For jwt_vc_json, each presentation is a VP JWT whose aud is the request object's
+                    Required unless error is sent. For DCQL, a JSON object keyed by the credential query id, each value an array of presentations, sent
+                    JSON-encoded. For Presentation Exchange, the presentation or an array of them. For jwt_vc_json, each presentation is a VP JWT whose aud is the request object's
                     client_id and whose nonce is its nonce.
                   example: '{"pilot_cred":["eyJhbGciOiJFUzI1NiJ9..."]}'
                 mdoc_generated_nonce: { type: string, description: (mso_mdoc) the wallet's nonce }
       responses:
         '200':
-          description: Verified
+          description: Verified, or the wallet's error was recorded
           content:
             application/json:
               example: { redirect_uri: null, status: ok }
         '400':
           description: Missing or unknown state, or the transaction isn't pending (already answered)
         '403':
-          description: Verification failed. The body has verified false, the checks that passed, and the error.
+          description: Verification failed. The body has verified false, the checks that passed, and the error (errorCode is on the status).
   /vp/status/{id}:
     get:
-      description: Needs a bearer token when ENABLE_AUTH=true. Returns the checks and the disclosed claims.
+      description: 'Needs a bearer token when ENABLE_AUTH=true. Returns the checks, the disclosed claims and credentials[]; a failed result adds errorCode.'
+      parameters:
+        - { name: consume, in: query, required: false, x-since: v2.2.0, description: 'true returns a final result once, then deletes it', schema: { type: string } }

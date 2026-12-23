@@ -1,14 +1,17 @@
 # Additions and corrections for openapi/issue-api.yaml (credentials-service), merged in by ApiOperation.vue.
 # The generated spec has no summaries and empty request bodies, because the service's DTOs carry no Swagger
-# decorators. Checked against services/credentials-service at v2.1.0.
+# decorators. Checked against services/credentials-service at v2.2.0.
 paths:
   /credentials/issue:
     post:
       summary: Issue a credential
       description: >-
-        Validates the credential against its schema, gives it an id (did:rcw:<uuid>, with a DID document in
-        the Identity service), has the Identity service sign it with the issuer's key in the requested
-        format, and stores it. The schema's status is not checked.
+        Validates the credential against its schema, gives it an id (did:rcw:<uuid>; it has no DID document
+        unless RESOLVABLE_CREDENTIAL_IDS=true), has the Identity service sign it with the issuer's key in the
+        requested format, and stores it. The schema's status is not checked. With STATUS_LIST_ENABLED=true it
+        also adds status list entries (not for mso_mdoc), and an ldp_vc credential must use the VC 2.0 context
+        (400 otherwise, unless STATUS_LIST_CREDENTIAL_VERSION=2.0 converts it). credential.issuer is required;
+        credentialSubject may be an array for ldp_vc only.
       requestBody:
         required: true
         content:
@@ -49,12 +52,12 @@ paths:
                   example: rcw
                 format:
                   type: string
-                  enum: [ldp_vc, jwt_vc_json, vc+sd-jwt, mso_mdoc]
-                  description: Signing format. Defaults to ldp_vc. mso_mdoc is experimental.
+                  enum: [ldp_vc, jwt_vc_json, vc+sd-jwt, dc+sd-jwt, mso_mdoc]
+                  description: Signing format. Defaults to ldp_vc. dc+sd-jwt is vc+sd-jwt with the newer type name. mso_mdoc is experimental.
                 disclosable:
                   type: array
                   items: { type: string }
-                  description: (vc+sd-jwt) claims to make selectively disclosable
+                  description: (vc+sd-jwt) claims to make selectively disclosable. Defaults to every subject claim except id
                 vct:
                   type: string
                   description: (vc+sd-jwt) the credential type identifier
@@ -143,31 +146,135 @@ paths:
         - { name: templateid, in: header, required: false, description: Id of a rendering template in credential-schema, schema: { type: string } }
         - { name: template, in: header, required: false, description: The rendering template itself, schema: { type: string } }
     delete:
-      summary: Revoke a credential
+      summary: Revoke a credential (without a reason)
       description: >-
-        Marks the credential revoked in the database. With STATUS_LIST_ENABLED=true it is also meant to set the
-        credential's bit in its status list, but in v2.1.0 credentials are issued without a status list entry.
+        Revokes the credential permanently, recording the reason code UNSPECIFIED. Prefer
+        POST /credentials/{id}/revoke, which records why.
       responses:
         '200':
           description: The revoked credential record
-  /credentials/{id}/verify:
+  /credentials/{id}/revoke:
+    post:
+      summary: Revoke a credential
+      description: Revokes the credential permanently. Revoking it again changes nothing.
+      parameters:
+        - { name: id, in: path, required: true, description: Credential id, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: &statusChange
+              type: object
+              required: [reasonCode]
+              properties:
+                reasonCode:
+                  type: string
+                  description: An active code for this action, from GET /credentials/status-reasons
+                  example: ISSUED_IN_ERROR
+                note:
+                  type: string
+                  description: Free text, up to 500 characters. Don't put personal data in it
+      responses:
+        '201':
+          description: The change
+          content:
+            application/json:
+              example: { id: 'did:rcw:credential-id', status: REVOKED, previousStatus: ISSUED, action: REVOKE, reasonCode: ISSUED_IN_ERROR, note: null }
+        '400':
+          description: reasonCode missing or not allowed for the action, or note too long
+        '404':
+          description: No such credential
+  /credentials/{id}/suspend:
+    post:
+      summary: Suspend a credential
+      description: >-
+        Pauses an ISSUED credential until it is reinstated. The credential must have been issued with a
+        suspension entry, that is with STATUS_LIST_ENABLED=true (and STATUS_SUSPENSION_ENABLED not false).
+      parameters:
+        - { name: id, in: path, required: true, description: Credential id, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: *statusChange
+            example: { reasonCode: UNDER_INVESTIGATION }
+      responses:
+        '201':
+          description: The change
+          content:
+            application/json:
+              example: { id: 'did:rcw:credential-id', status: SUSPENDED, previousStatus: ISSUED, action: SUSPEND, reasonCode: UNDER_INVESTIGATION, note: null }
+        '409':
+          description: The credential is revoked, is not ISSUED, or has no suspension entry
+  /credentials/{id}/reinstate:
+    post:
+      summary: Reinstate a suspended credential
+      parameters:
+        - { name: id, in: path, required: true, description: Credential id, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: *statusChange
+            example: { reasonCode: INVESTIGATION_CLEARED }
+      responses:
+        '201':
+          description: The change
+          content:
+            application/json:
+              example: { id: 'did:rcw:credential-id', status: ISSUED, previousStatus: SUSPENDED, action: REINSTATE, reasonCode: INVESTIGATION_CLEARED, note: null }
+        '409':
+          description: The credential is revoked or is not SUSPENDED
+  /credentials/{id}/status-history:
     get:
-      summary: Verify a stored credential
+      summary: Get a credential's status history
+      description: Every status change, oldest first. No record of who made it is kept.
+      parameters:
+        - { name: id, in: path, required: true, description: Credential id, schema: { type: string } }
       responses:
         '200':
-          description: Verification result
+          description: The changes
           content:
             application/json:
               example:
+                - { id: event-id, credentialId: 'did:rcw:credential-id', action: SUSPEND, fromStatus: ISSUED, toStatus: SUSPENDED, reasonCode: UNDER_INVESTIGATION, note: null, createdAt: '2026-01-01T00:00:00.000Z' }
+  /credentials/status-reasons:
+    get:
+      summary: List status reason codes
+      description: The active reason codes per action, from the StatusReasons database table.
+      parameters:
+        - { name: action, in: query, required: false, description: 'revoke, suspend or reinstate. Without it, all three', schema: { type: string } }
+      responses:
+        '200':
+          description: Codes per action
+          content:
+            application/json:
+              example:
+                REVOKE:
+                  - { code: ISSUED_IN_ERROR, label: Issued in error, description: The credential should never have been issued. }
+  /credentials/{id}/verify:
+    get:
+      summary: Verify a stored credential
+      description: Checks the signature, dates and status, using the stored state as well as the status lists.
+      responses:
+        '200':
+          description: Verification result. verified is the verdict
+          content:
+            application/json:
+              example:
+                verified: true
                 status: ISSUED
-                checks: [{ revoked: OK, expired: OK, proof: OK }]
+                checks: [{ revoked: OK, statusPolicy: OK, expired: OK, validFrom: OK, proof: OK }]
+                statusCheck: { result: OK, accepted: true, details: [{ purpose: revocation, result: OK, reason: DB_STATE }] }
+                validity: { notBefore: '2026-01-01T00:00:00.000Z', notAfter: '2027-01-01T00:00:00.000Z' }
   /credentials/verify:
     post:
       summary: Verify a credential passed in the body
       description: >-
-        Verifies a credential in any supported format without it being stored in this service: an ldp_vc
-        object, or a jwt_vc_json, vc+sd-jwt or mso_mdoc string. The database revocation status is not checked
-        here; use GET /credentials/{id}/verify.
+        Verifies a credential in any supported format (an ldp_vc object, or a jwt_vc_json, vc+sd-jwt or
+        mso_mdoc string) or a verifiable presentation, without it being stored here. Status is known only
+        from the credential's status list entry: without one, statusCheck.result is NOT_CHECKED. A
+        presentation returns only checks.proof (and replay).
       requestBody:
         required: true
         content:
@@ -177,7 +284,7 @@ paths:
               required: [verifiableCredential]
               properties:
                 verifiableCredential:
-                  description: The signed credential, as an object (ldp_vc) or a compact string
+                  description: The signed credential or presentation, as an object (ldp_vc) or a compact string
                   example: eyJhbGciOiJFUzI1NiJ9...
                 options:
                   type: object
@@ -187,17 +294,37 @@ paths:
                     domain: { type: string }
       responses:
         '201':
-          description: Verification result. Failures come back in errors.
+          description: >-
+            Verification result. verified is the verdict. errors lists failures as {message, code}; code,
+            when known, is MALFORMED_CREDENTIAL, SIGNATURE_INVALID, ISSUER_KEY_UNRESOLVED or UNSUPPORTED_PROOF
           content:
             application/json:
               example:
-                checks: [{ expired: OK, proof: OK }]
+                verified: true
+                checks: [{ statusPolicy: OK, expired: OK, validFrom: OK, proof: OK }]
+                statusCheck: { result: NOT_CHECKED, accepted: true, details: [{ purpose: revocation, result: NOT_CHECKED, reason: NO_STATUS_ENTRY }] }
+                warnings: ['status not checked: NO_STATUS_ENTRY']
+                validity: { notBefore: '2026-01-01T00:00:00.000Z', notAfter: null }
   /credentials/status-list/{id}:
     get:
       summary: Get a status list credential
       description: >-
-        The signed RevocationList2020 status list credential that credentials point to when STATUS_LIST_ENABLED=true.
-        In v2.1.0 allocating a status list fails, so none are created.
+        The signed W3C BitstringStatusListCredential that credentials point to when STATUS_LIST_ENABLED=true.
+        Public and cacheable (Cache-Control, ETag).
+      parameters:
+        - { name: id, in: path, required: true, description: Status list id, schema: { type: string } }
+  /credentials/status-list/{id}/token:
+    get:
+      summary: Get a status list as a token
+      description: >-
+        A revocation list as an IETF Token Status List (a signed statuslist+jwt, two bits per credential:
+        0 valid, 1 revoked, 2 suspended), for SD-JWT VC verifiers. Public and cacheable. A suspension list
+        has no token (404).
+      parameters:
+        - { name: id, in: path, required: true, description: Status list id, schema: { type: string } }
+      responses:
+        '200':
+          description: The signed token
   /credentials/revocation-list:
     get:
       summary: List revoked credentials

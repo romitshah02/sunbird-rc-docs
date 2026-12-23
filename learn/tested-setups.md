@@ -5,7 +5,7 @@ description: "Which Sunbird RC setups these docs were tested on, what each test 
 
 # Tested setups
 
-Every setup these docs describe was run end to end from the published pages, in a clean folder, as a new user would. Each problem found was fixed in the docs, the examples or the Helm chart, and the setup run again. Tested with **Registry {{version:registry}}** and **Credentials {{version:credentials}}**, on Docker Compose and single-node Kubernetes; repeated for each release.
+Every setup these docs describe was run end to end from the published pages, in a clean folder, as a new user would. Each problem found was fixed in the docs, the examples or the Helm chart, and the setup run again. Tested with **Registry v2.1.0** and **Credentials v2.1.0**, on Docker Compose and single-node Kubernetes. The setups haven't been tested with v2.2.0 yet.
 
 ## What was tested
 
@@ -60,8 +60,9 @@ Documented, but not run end to end, because they need things a test machine does
 
 Problems in Sunbird RC itself, stated where they apply; fixes are being prepared for the project:
 
-* The revocation status list doesn't work in Credentials {{version:credentials}}: see [Revocation and status](/learn/standards-and-interoperability#revocation-and-status).
+* The revocation status list didn't work in Credentials v2.1.0. It is fixed in v2.2.0 upstream; these docs haven't tested it. See [Revocation and status](/learn/standards-and-interoperability#revocation-and-status).
+* Pre-authorized OpenID4VCI issuance fails in v2.2.0, found by the API contract check: see [Wallet integration](/credentials/wallets/wallet-integration).
 * The Registry's own wallet-offer setting doesn't give holders a usable offer: see [Wallets](/registry/install/docker-compose#wallets-openid4vci-and-openid4vp).
-* Credentials issued through OpenID4VCI list the service's internal address in their `@context`: see [Wallet integration](/credentials/wallets/wallet-integration).
+* Credentials issued through OpenID4VCI listed the service's internal address in their `@context` in v2.1.0. It is fixed in v2.2.0 upstream; these docs haven't tested it. See [Wallet integration](/credentials/wallets/wallet-integration).
 
 **Next:** [Get started](/use/getting-started), or [Requirements](/use/requirements) for sizing. Other reading paths: [Where to start](/learn/where-to-start).

@@ -11,7 +11,7 @@ The microservices behind Sunbird RC Credentials, and how identity, schema, issua
 
 | Service | What it does |
 | --- | --- |
-| **Identity** | Creates and resolves [DIDs](/help/terminology#did), keeps private keys in HashiCorp [Vault](/help/terminology#vault), and signs for [issuers](/help/terminology#issuer); keys never leave it. Issuer DIDs are `did:rcw` (default, resolved only by this deployment) or `did:web` (resolvable by anyone). Credential, status list and schema ids are DIDs too, each with a DID document and key pair |
+| **Identity** | Creates and resolves [DIDs](/help/terminology#did), keeps private keys in HashiCorp [Vault](/help/terminology#vault) (or another key provider), and signs for [issuers](/help/terminology#issuer); it never returns them. Issuer DIDs are `did:rcw` (default, resolved only by this deployment) or `did:web` (resolvable by anyone). Credential, status list and schema ids look like DIDs but have no keys and, by default, no DID document |
 | **Credential Schema** | Stores each [verifiable credential](/help/terminology#verifiable-credential)'s schema and its view templates |
 | **Credential Issuance** | Validates a payload against its [credential schema](/help/terminology#credential-schema), builds the credential, and has Identity sign it: JSON-LD (`ldp_vc`, default), `jwt_vc_json`, `vc+sd-jwt` or `mso_mdoc` (experimental) |
 | **OID4VC** (optional, v2.1.0+) | Exposes issuance and verification to standards-based [wallets](/help/terminology#wallet) over [OpenID4VCI](/help/terminology#openid4vci) and [OpenID4VP](/help/terminology#openid4vp); holds no keys or credentials, and delegates to the three services above. Keeps sessions in memory, or in Redis to run more than one replica. See [How the OID4VC service works](/credentials/wallets/wallet-integration#how-the-oid4vc-service-works) |
@@ -46,7 +46,7 @@ flowchart TB
     OID4VC -.->|sessions, with more than one replica| Redis
     Issuance --> Identity
     Issuance --> Schema
-    Schema -->|schema DIDs| Identity
+    Schema -.->|schema DID documents, if resolvable ids are on| Identity
     Identity --> Vault
     Issuance --> Database
     Schema --> Database
@@ -97,7 +97,7 @@ sequenceDiagram
 
     loop Creating a credential Schema and template for presentation
         Caller->>+Schema: Create Schema
-        Schema->>Identity: Generate a did:schema DID
+        Schema->>Schema: Mint a did:schema id<br/>(no keys)
         Schema-->>DB: Persist Schema into Database
         Schema-->>-Caller: Return schema Identifier
         Caller->>+Schema: Add template to schema
@@ -123,7 +123,7 @@ sequenceDiagram
         Issuance->>+Identity: Request to retrieve the DID document for the issuer
         Identity-->>-Issuance: DID Document of the issuer including the public key
         Issuance->>Issuance: Validate the proof section of the VC<br/>using Issuer's public key
-        Issuance->>Issuance: Check revocation: database status (verify by id)<br/>and status list (if STATUS_LIST_ENABLED)
+        Issuance->>Issuance: Check revocation and suspension: status list entry<br/>(if STATUS_LIST_ENABLED) and database state (verify by id)
         Issuance-->>-Caller: Respond with the Verification status
     end
 ```
@@ -190,7 +190,7 @@ sequenceDiagram
         Creds-->>-OID4VC: Signed Verifiable Credential
         OID4VC-->>-Wallet: Issue W3C / SD-JWT / mdoc (experimental)<br/>Verifiable Credential + new c_nonce
     end
-    Note over Wallet,OID4VC: POST /oid4vc/deferred exists, but in v2.1.0 credentials<br/>are always issued immediately, so wallets never need it.
+    Note over Wallet,OID4VC: POST /oid4vc/deferred exists, but in {{version:credentials}} credentials<br/>are always issued immediately, so wallets never need it.
 
     Note over Caller,Database: OID4VP: Credential Presentation
     loop Verify a Sunbird-RC issued Verifiable Credential

@@ -95,15 +95,21 @@ Environment variables passed to each Credentials service.
 | `VAULT_ROOT_PATH`  | Vault root path for the key-value store, e.g. `http://<vault_address>:8200/v1/kv` |
 | `VAULT_TIMEOUT`    | API timeout for Vault in ms (e.g. `5000`)                                         |
 | `VAULT_PROXY`      | `false`                                                                           |
-| `SIGNING_ALGORITHM`| Default signature suite for new DIDs, e.g. `Ed25519Signature2020`                 |
+| `SIGNING_ALGORITHM`| Key type of new DIDs, e.g. `Ed25519Signature2020` (the default)                    |
 | `JWKS_URI`         | JWKS URI of the OAuth2 resource server for handling Bearer tokens                 |
 | `ENABLE_AUTH`      | Set `false` to turn authentication off. Unset or empty means on                   |
 | `WEB_DID_BASE_URL` | Base URL to generate a web-based DID                                              |
 | `PORT`             | Listen port (default `3332`)                                                      |
+| `KEY_PROVIDER`     | Where keys are kept: `vault-kv` (default), `vault-transit`, `azure-keyvault` or `custom`. See [Signing keys](/credentials/configure/signing-keys) |
+| `VAULT_TRANSIT_MOUNT` | Transit engine path for `vault-transit` (default `transit`)                    |
+| `KEY_PROVIDER_URL`, `KEY_PROTECTION`, `KEY_PROVIDER_AUTH_METHOD`, `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` | `azure-keyvault` settings |
+| `KEY_PROVIDER_MODULE` | Path of your module for `custom`                                               |
+| `REQUIRED_KEY_ALGORITHMS` | Key types the provider must support (default `Ed25519,P-256`)              |
+| `ENFORCE_KEY_AUTHORITY`, `AUTHORITY_CLAIM` | Restrict a key to callers with the same authority (default `false`, `authority`) |
 
 The Compose file also passes `VAULT_ADDR` to identity-service, which doesn't read it: it uses `VAULT_BASE_URL`.
 
-Supported signature suites: `Ed25519Signature2020`, `Ed25519Signature2018`, `RsaSignature2018`. From v2.1.0, `/did/generate` also accepts `keyPairType: "JsonWebKey2020"` (EC P-256). `mso_mdoc` (experimental) needs a P-256 key on the issuer DID: create it with `keyPairType: "JsonWebKey2020"`. Such a DID can't sign `ldp_vc`.
+Supported signature suites: `Ed25519Signature2020`, `Ed25519Signature2018`, `RsaSignature2018`, and from v2.2.0 the Data Integrity suites `eddsa-rdfc-2022` and `ecdsa-rdfc-2019`. From v2.1.0, `/did/generate` also accepts `keyPairType: "JsonWebKey2020"` (EC P-256). `mso_mdoc` (experimental) needs a P-256 key on the issuer DID: create it with `keyPairType: "JsonWebKey2020"`. The shipped Compose files and Helm chart pass none of the key provider settings.
 
 == Credential Schema Service
 
@@ -114,6 +120,7 @@ Supported signature suites: `Ed25519Signature2020`, `Ed25519Signature2018`, `Rsa
 | `JWKS_URI`          | JWKS URI of the OAuth2 resource server                          |
 | `ENABLE_AUTH`       | Set `false` to turn authentication off. Unset or empty means on |
 | `PORT`              | Listen port (default `3333`)                                    |
+| `RESOLVABLE_SCHEMA_IDS` | `true` gives schema ids a DID document so they resolve (default `false`) |
 
 == Credential Issuance Service
 
@@ -124,8 +131,16 @@ Supported signature suites: `Ed25519Signature2020`, `Ed25519Signature2018`, `Rsa
 | `SCHEMA_BASE_URL`             | Credential schema service URL, e.g. `http://credential-schema:3333`                        |
 | `CREDENTIAL_SERVICE_BASE_URL` | Base URL for the credential service, used to set the verify URL in the QR code             |
 | `QR_TYPE`                     | Set to `W3C_VC` to embed a compressed VC in the QR code instead of a verify-credential URL |
-| `STATUS_LIST_ENABLED`         | Set to `true` to embed a RevocationList2020 status entry in issued credentials and check it on verify (default off). Doesn't work in v2.1.0: see [Revocation](/credentials/architecture/technical-specification#revocation) |
+| `STATUS_LIST_ENABLED`         | Set to `true` to add status list entries to new credentials and check them on verify (default off). See [Status lists](/credentials/architecture/technical-specification#status-lists) |
+| `CREDENTIAL_SERVICE_PUBLIC_URL` | Public address of this service, signed into status entries. Compose: same name in `.env` |
+| `STATUS_LIST_CREDENTIAL_VERSION` | `2.0` converts VC 1.1 `ldp_vc` requests to 2.0, which status lists need. Compose: same name in `.env` |
+| `STATUS_SUSPENSION_ENABLED`   | Add the suspension entry (default `true`) |
+| `STATUS_LIST_BASE_URL`, `STATUS_LIST_TTL`, `STATUS_LIST_LENGTH`, `STATUS_LIST_MIN_LENGTH`, `STATUS_LIST_FILL_LIMIT`, `STATUS_TRUSTED_ISSUERS`, `STATUS_SYNC_INTERVAL_MS`, `STATUS_SYNC_ALERT_AFTER_MS`, `STATUS_RECONCILE_INTERVAL_MS`, `ALLOW_UNCHECKED_STATUS` | Status list tuning: [defaults and effects](/credentials/architecture/technical-specification#status-lists) |
+| `VERIFY_CLOCK_SKEW_SECONDS`   | Allowed clock difference for start dates and list dates (default `300`) |
+| `RESOLVABLE_CREDENTIAL_IDS`   | `true` gives credential and list ids a DID document so they resolve (default `false`) |
 | `PORT`                        | Listen port (default `3000`)                                                               |
+
+Of the status settings, the shipped Compose files and Helm chart pass `STATUS_LIST_ENABLED`, `CREDENTIAL_SERVICE_PUBLIC_URL` and `STATUS_LIST_CREDENTIAL_VERSION` only (Helm: `credentials.publicUrl`, `credentials.statusListCredentialVersion`).
 
 The Compose file also passes `JWKS_URI` and `ENABLE_AUTH` here, but credentials-service has no auth guard and does not read them.
 
@@ -153,4 +168,11 @@ Optional, v2.1.0 and later. Defaults below are the service defaults from `servic
 | `JWKS_URI`                       | empty                    | JWKS URI used to validate Bearer tokens when `ENABLE_AUTH=true`                                                   |
 | `AUTH_ISSUER`                    | empty                    | Accepted token `iss` values, comma-separated. Empty means derived from `JWKS_URI`                                 |
 | `OFFER_TTL`, `NONCE_TTL`, `ACCESS_TOKEN_TTL`, `DEFERRED_TTL`, `VP_TXN_TTL` | `600`, `300`, `300`, `86400`, `300` | Lifetimes in seconds                                                  |
+| `REJECT_UNREQUESTED_DISCLOSURES` | `false` | Fail a presentation that discloses claims the DCQL query didn't ask for |
+| `OIDC_*`, `KEYCLOAK_*` | unset | Your OpenID Connect provider, for the authorization code flow |
+| `REGISTRY_*`, `CLAIM_SOURCE_*` | unset | Where self-service claims come from |
+| `OFFER_REQUIRES_STAFF`, `OFFER_STAFF_ROLE` | `false`, `issuer-staff` | Require a staff role to create offers |
+| `ISSUER_DISPLAY_*`, `DEFAULT_DISPLAY_LOCALE`, `ADVERTISE_OWN_CREDENTIALS_ONLY` | see link | Issuer metadata |
+
+The last five rows are new in v2.2.0; [Self-service issuance](/credentials/wallets/wallet-integration#self-service-issuance) lists each variable. The shipped Compose files and Helm chart pass none of them.
 ::::

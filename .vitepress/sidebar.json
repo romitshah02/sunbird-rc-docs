@@ -250,7 +250,11 @@
         "link": "/registry/releases",
         "items": [
           {
-            "text": "v2.1.0 (latest)",
+            "text": "v2.2.0 (latest)",
+            "link": "/registry/releases/v2.2.0"
+          },
+          {
+            "text": "v2.1.0",
             "link": "/registry/releases/v2.1.0"
           },
           {
@@ -294,6 +298,10 @@
           {
             "text": "Credentials with Docker Compose",
             "link": "/credentials/install/docker-compose"
+          },
+          {
+            "text": "Signing keys",
+            "link": "/credentials/configure/signing-keys"
           },
           {
             "text": "Kubernetes (Helm)",
@@ -360,7 +368,11 @@
         "link": "/credentials/releases",
         "items": [
           {
-            "text": "v2.1.0 (latest)",
+            "text": "v2.2.0 (latest)",
+            "link": "/credentials/releases/v2.2.0"
+          },
+          {
+            "text": "v2.1.0",
             "link": "/credentials/releases/v2.1.0"
           },
           {
